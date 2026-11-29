@@ -1,0 +1,34 @@
+CHIP CPU {
+    IN inM[16], instruction[16], reset;
+    OUT outM[16], writeM, addressM[15], pc[15];
+
+    PARTS:
+    Mux16(a=instruction, b=aluOut, sel=isC, out=aInput);
+    Or(a=instruction[15], b=false, out=isC);
+    Not(in=instruction[15], out=isA);
+    And(a=isC, b=instruction[5], out=loadAFromC);
+    Or(a=isA, b=loadAFromC, out=loadA);
+    ARegister(in=aInput, load=loadA, out=aOut, out[0..14]=addressM);
+
+    And(a=isC, b=instruction[4], out=loadD);
+    DRegister(in=aluOut, load=loadD, out=dOut);
+
+    And(a=isC, b=instruction[12], out=useM);
+    Mux16(a=aOut, b=inM, sel=useM, out=aluY);
+    ALU(x=dOut, y=aluY, zx=instruction[11], nx=instruction[10],
+        zy=instruction[9], ny=instruction[8], f=instruction[7],
+        no=instruction[6], out=aluOut, zr=zr, ng=ng);
+    Or16(a=aluOut, b=false, out=outM);
+
+    Not(in=ng, out=notNg);
+    Not(in=zr, out=notZr);
+    And(a=notNg, b=notZr, out=positive);
+    And(a=instruction[2], b=ng, out=jumpLt);
+    And(a=instruction[1], b=zr, out=jumpEq);
+    And(a=instruction[0], b=positive, out=jumpGt);
+    Or(a=jumpLt, b=jumpEq, out=jumpLeOrEq);
+    Or(a=jumpLeOrEq, b=jumpGt, out=jumpRequested);
+    And(a=isC, b=jumpRequested, out=doJump);
+    PC(in=aOut, load=doJump, inc=true, reset=reset, out[0..14]=pc);
+    And(a=isC, b=instruction[3], out=writeM);
+}
